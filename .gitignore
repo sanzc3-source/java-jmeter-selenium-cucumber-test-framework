@@ -19,3 +19,5 @@ artifacts/
 
 # Local shop passwords
 shop/.env
+
+perf/results/
