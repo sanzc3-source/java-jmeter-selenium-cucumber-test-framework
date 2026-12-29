@@ -1,227 +1,69 @@
+// Start a fresh shop, run the functional tests, then let a load test decide if the build is fast enough.
+// Needs Docker Desktop on the Jenkins machine. The run stops the local shop when it ends.
 pipeline {
     agent any
-
-    // Nightly cron trigger removed (demo only)
 
     options {
         timestamps()
         disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
     }
 
     parameters {
-        choice(
-            name: 'RUN_MODE',
-            choices: ['ALL', 'CUSTOM', 'UI_REGRESSION', 'API_REGRESSION'],
-            description: 'ALL=@ui or @api. CUSTOM=use TAGS. UI_REGRESSION=@ui and @regression (chrome+firefox). API_REGRESSION=@api and @regression (once).'
-        )
-        string(
-            name: 'TAGS',
-            defaultValue: '@ui or @api',
-            description: 'Used when RUN_MODE=CUSTOM'
-        )
-        choice(
-            name: 'BROWSERS',
-            choices: ['chrome', 'firefox', 'both'],
-            description: 'Used for UI runs (CUSTOM/UI_REGRESSION). API ignores this.'
-        )
+        choice(name: 'SUITE', choices: ['@regression', '@api', '@ui', '@mock'], description: 'Which Cucumber tag to run')
+        booleanParam(name: 'LOAD_TEST', defaultValue: true, description: 'Run the JMeter load test after the functional tests')
+        string(name: 'LOAD_SECONDS', defaultValue: '120', description: 'How long the load test runs')
+        string(name: 'P95_LIMIT_MS', defaultValue: '200', description: 'The build fails if p95 response time reaches this')
+    }
+
+    environment {
+        // A fixed name, so every build reuses the same test image
+        COMPOSE_PROJECT_NAME = 'automation-framework-java-selenium'
+        // Where Docker is installed on a Mac
+        PATH = "/usr/local/bin:/opt/homebrew/bin:${env.PATH}"
     }
 
     stages {
 
-        stage('Checkout') {
-            steps {
-                checkout scm
-            }
-        }
-
-        stage('Prep Workspace (clean artifacts)') {
-          steps {
-            sh '''
-              set -e
-              rm -rf artifacts
-              mkdir -p artifacts
-              # create expected subfolders so publishHTML never errors on missing dirs
-              mkdir -p artifacts/api artifacts/ui-chrome artifacts/ui-firefox
-            '''
-          }
-        }
-
-        stage('Docker Preflight') {
-          steps {
-            sh '''
-              set -e
-
-              echo "=== Docker Preflight ==="
-              if docker info >/dev/null 2>&1; then
-                echo "Docker is running ✅"
-                docker version
-                exit 0
-              fi
-
-              echo "Docker is NOT running. Attempting to start Docker Desktop..."
-              # macOS: start Docker Desktop silently
-              open -g -a Docker || true
-
-              echo "Waiting for Docker to become available..."
-              # wait up to 180 seconds
-              for i in $(seq 1 180); do
-                if docker info >/dev/null 2>&1; then
-                  echo "Docker is running ✅"
-                  docker version
-                  exit 0
-                fi
-                sleep 1
-              done
-
-              echo "ERROR: Docker did not start within 180s."
-              echo "If this is a Jenkins agent/service session issue, Docker Desktop may need to be launched for the same user that runs Jenkins."
-              exit 1
-            '''
-          }
-        }
-
-        stage('Nightly (cron)') {
-            when { triggeredBy 'TimerTrigger' }
+        stage('Docker check') {
             steps {
                 sh '''
-                  set -e
-
-                  label_json() {
-                    FILE="$1"
-                    LABEL="$2"
-                    if [ -f "$FILE" ]; then
-                      python3 - <<'PY' "$FILE" "$LABEL"
-import json, sys
-path = sys.argv[1]
-label = sys.argv[2]
-with open(path, "r", encoding="utf-8") as f:
-    data = json.load(f)
-
-# Cucumber JSON is typically a list of "feature" objects with "name"
-if isinstance(data, list):
-    for feat in data:
-        if isinstance(feat, dict) and "name" in feat and isinstance(feat["name"], str):
-            feat["name"] = f"{feat['name']} [{label}]"
-
-with open(path, "w", encoding="utf-8") as f:
-    json.dump(data, f, ensure_ascii=False)
-PY
-                    fi
-                  }
-
-                  run_once() {
-                    SUFFIX="$1"; TAGS="$2"; SELENIUM_IMAGE="$3"; BROWSER="$4"; LABEL="$5"
-
-                    export COMPOSE_PROJECT_NAME="automation-framework-java-selenium-${BUILD_NUMBER}-${SUFFIX}"
-
-                    docker compose -p "$COMPOSE_PROJECT_NAME" down -v --remove-orphans || true
-
-                    docker compose -p "$COMPOSE_PROJECT_NAME" build
-
-                    TAGS="$TAGS" BROWSER="$BROWSER" SELENIUM_IMAGE="$SELENIUM_IMAGE" \
-                      docker compose -p "$COMPOSE_PROJECT_NAME" up --abort-on-container-exit
-
-                    mkdir -p "artifacts/$SUFFIX"
-
-                    # Move report files into per-run folder
-                    if [ -f artifacts/cucumber.html ]; then
-                      mv artifacts/cucumber.html "artifacts/$SUFFIX/cucumber.html"
-                    fi
-                    if [ -f artifacts/cucumber.json ]; then
-                      mv artifacts/cucumber.json "artifacts/$SUFFIX/cucumber.json"
-                      label_json "artifacts/$SUFFIX/cucumber.json" "$LABEL"
-                    fi
-
-                    docker compose -p "$COMPOSE_PROJECT_NAME" down -v --remove-orphans || true
-                  }
-
-                  # 1) API regression once
-                  run_once "api" "@api and @regression" "selenium/standalone-chrome:4.49.0" "chromeheadless" "API"
-
-                  # 2) UI regression chrome + firefox
-                  run_once "ui-chrome" "@ui and @regression" "selenium/standalone-chrome:4.49.0" "chromeheadless" "UI Chrome"
-                  run_once "ui-firefox" "@ui and @regression" "selenium/standalone-firefox:4.49.0" "firefoxheadless" "UI Firefox"
+                    docker info >/dev/null 2>&1 || open -g -a Docker || true
+                    for i in $(seq 1 60); do docker info >/dev/null 2>&1 && exit 0; sleep 3; done
+                    echo "Docker is not running"; exit 1
                 '''
             }
         }
 
-        stage('Manual') {
-            when { not { triggeredBy 'TimerTrigger' } }
+        stage('Start the shop') {
             steps {
                 sh '''
-                  set -e
+                    rm -rf artifacts perf/results
+                    mkdir -p artifacts perf/results
+                    rm -f shop/.env
+                    # The shop keeps its own project name; with no shop/.env, start.sh wipes the old one first
+                    COMPOSE_PROJECT_NAME=toolshop bash shop/start.sh
+                '''
+            }
+        }
 
-                  label_json() {
-                    FILE="$1"
-                    LABEL="$2"
-                    if [ -f "$FILE" ]; then
-                      python3 - <<'PY' "$FILE" "$LABEL"
-import json, sys
-path = sys.argv[1]
-label = sys.argv[2]
-with open(path, "r", encoding="utf-8") as f:
-    data = json.load(f)
-if isinstance(data, list):
-    for feat in data:
-        if isinstance(feat, dict) and "name" in feat and isinstance(feat["name"], str):
-            feat["name"] = f"{feat['name']} [{label}]"
-with open(path, "w", encoding="utf-8") as f:
-    json.dump(data, f, ensure_ascii=False)
-PY
-                    fi
-                  }
+        stage('Functional tests') {
+            steps {
+                sh 'TAGS="$SUITE" docker compose run --rm tests'
+            }
+        }
 
-                  run_once() {
-                    SUFFIX="$1"; TAGS="$2"; SELENIUM_IMAGE="$3"; BROWSER="$4"; LABEL="$5"
-
-                    export COMPOSE_PROJECT_NAME="automation-framework-java-selenium-${BUILD_NUMBER}-${SUFFIX}"
-
-                    docker compose -p "$COMPOSE_PROJECT_NAME" down -v --remove-orphans || true
-
-                    docker compose -p "$COMPOSE_PROJECT_NAME" build
-
-                    TAGS="$TAGS" BROWSER="$BROWSER" SELENIUM_IMAGE="$SELENIUM_IMAGE" \
-                      docker compose -p "$COMPOSE_PROJECT_NAME" up --abort-on-container-exit
-
-                    mkdir -p "artifacts/$SUFFIX"
-
-                    if [ -f artifacts/cucumber.html ]; then
-                      mv artifacts/cucumber.html "artifacts/$SUFFIX/cucumber.html"
-                    fi
-                    if [ -f artifacts/cucumber.json ]; then
-                      mv artifacts/cucumber.json "artifacts/$SUFFIX/cucumber.json"
-                      label_json "artifacts/$SUFFIX/cucumber.json" "$LABEL"
-                    fi
-
-                    docker compose -p "$COMPOSE_PROJECT_NAME" down -v --remove-orphans || true
-                  }
-
-                  MODE="${RUN_MODE}"
-                  TAG_EXPR="${TAGS}"
-
-                  if [ "$MODE" = "ALL" ]; then
-                    TAG_EXPR='@ui or @api'
-                  elif [ "$MODE" = "UI_REGRESSION" ]; then
-                    TAG_EXPR='@ui and @regression'
-                  elif [ "$MODE" = "API_REGRESSION" ]; then
-                    TAG_EXPR='@api and @regression'
-                  fi
-
-                  # If API-only expression (no @ui)
-                  if echo "$TAG_EXPR" | grep -q '@api' && ! echo "$TAG_EXPR" | grep -q '@ui'; then
-                    run_once "manual-api" "$TAG_EXPR" "selenium/standalone-chrome:4.49.0" "chromeheadless" "API"
-                    exit 0
-                  fi
-
-                  # UI runs
-                  if [ "${BROWSERS}" = "both" ]; then
-                    run_once "manual-ui-chrome" "$TAG_EXPR" "selenium/standalone-chrome:4.49.0" "chromeheadless" "UI Chrome"
-                    run_once "manual-ui-firefox" "$TAG_EXPR" "selenium/standalone-firefox:4.49.0" "firefoxheadless" "UI Firefox"
-                  elif [ "${BROWSERS}" = "firefox" ]; then
-                    run_once "manual-ui-firefox" "$TAG_EXPR" "selenium/standalone-firefox:4.49.0" "firefoxheadless" "UI Firefox"
-                  else
-                    run_once "manual-ui-chrome" "$TAG_EXPR" "selenium/standalone-chrome:4.49.0" "chromeheadless" "UI Chrome"
-                  fi
+        stage('Load test gate') {
+            when { expression { params.LOAD_TEST } }
+            steps {
+                sh '''
+                    # Build only if missing, so a slow download site cannot break the pipeline
+                    docker image inspect toolshop-jmeter:5.6.3 >/dev/null 2>&1 || docker build -q -t toolshop-jmeter:5.6.3 perf
+                    docker run --rm --network toolshop_default -v "$PWD/perf:/home/jmeter/perf" toolshop-jmeter:5.6.3 \
+                        -n -t perf/cart.jmx -Jduration="$LOAD_SECONDS" \
+                        -l perf/results/gate.jtl -j perf/results/gate.log -e -o perf/results/gate-report
+                    # A non-zero exit code here turns the build red
+                    bash perf/check.sh perf/results/gate.jtl "$P95_LIMIT_MS"
                 '''
             }
         }
@@ -229,16 +71,12 @@ PY
 
     post {
         always {
-            sh 'echo "=== DEBUG artifacts ===" && find artifacts -maxdepth 3 -type f -name "cucumber.*" -print || true'
-
-            // Aggregate ALL JSON files across run folders
-            cucumber(fileIncludePattern: 'artifacts/**/cucumber.json')
-
-            // Publish HTML links (allowMissing avoids failures when a suite wasn't run)
-            publishHTML([reportName: 'API HTML',        reportDir: 'artifacts/api',        reportFiles: 'cucumber.html', keepAll: true, alwaysLinkToLastBuild: true, allowMissing: true])
-            publishHTML([reportName: 'UI Chrome HTML',  reportDir: 'artifacts/ui-chrome',  reportFiles: 'cucumber.html', keepAll: true, alwaysLinkToLastBuild: true, allowMissing: true])
-            publishHTML([reportName: 'UI Firefox HTML', reportDir: 'artifacts/ui-firefox', reportFiles: 'cucumber.html', keepAll: true, alwaysLinkToLastBuild: true, allowMissing: true])
-            publishHTML([reportName: 'Manual HTML',     reportDir: 'artifacts',            reportFiles: '**/cucumber.html', keepAll: true, alwaysLinkToLastBuild: true, allowMissing: true])
+            // Keep the reports with the build, pass or fail
+            archiveArtifacts artifacts: 'artifacts/**, perf/results/**', allowEmptyArchive: true
+            sh '''
+                docker compose down --remove-orphans || true
+                [ -f shop/.env ] && (cd shop && docker compose -p toolshop down -v) || true
+            '''
         }
     }
 }
