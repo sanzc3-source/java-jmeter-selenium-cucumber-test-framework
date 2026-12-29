@@ -1,4 +1,4 @@
-# AI-assisted analysis of the load test results
+# AI analysis of the load test results
 
 This is a one-time, manual demo. The results were pasted into an AI chat by hand. It is not an automated integration, and it does not decide pass or fail (that is `perf/check.sh`).
 
