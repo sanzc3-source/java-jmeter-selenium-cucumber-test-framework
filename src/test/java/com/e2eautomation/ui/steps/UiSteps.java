@@ -1,113 +1,112 @@
 package com.e2eautomation.ui.steps;
 
+import com.e2eautomation.config.TestConfig;
 import com.e2eautomation.core.DriverProvider;
-import com.e2eautomation.ui.pages.*;
-import io.cucumber.java.en.*;
-
+import com.e2eautomation.ui.pages.CartPage;
+import com.e2eautomation.ui.pages.CheckoutPage;
+import com.e2eautomation.ui.pages.HomePage;
+import com.e2eautomation.ui.pages.LoginPage;
+import com.e2eautomation.ui.pages.ProductPage;
+import io.cucumber.java.en.Given;
+import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
 import org.openqa.selenium.WebDriver;
 
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
-import static org.testng.Assert.*;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertTrue;
 
+// Steps say what the user does. Locators and clicks live in the page objects.
 public class UiSteps {
 
-        private WebDriver driver() {
-                return DriverProvider.get();
-        }
+    private WebDriver driver() {
+        return DriverProvider.get();
+    }
 
-        private LoginPage loginPage() { return new LoginPage(driver()); }
-        private InventoryPage inventoryPage() { return new InventoryPage(driver()); }
-        private CartPage cartPage() { return new CartPage(driver()); }
-        private CheckoutInfoPage checkoutInfoPage() { return new CheckoutInfoPage(driver()); }
-        private CheckoutOverviewPage checkoutOverviewPage() { return new CheckoutOverviewPage(driver()); }
+    private HomePage homePage() { return new HomePage(driver()); }
+    private ProductPage productPage() { return new ProductPage(driver()); }
+    private CartPage cartPage() { return new CartPage(driver()); }
+    private CheckoutPage checkoutPage() { return new CheckoutPage(driver()); }
+    private LoginPage loginPage() { return new LoginPage(driver()); }
 
-        // -----------------------------
-        // Background steps
-        // -----------------------------
+    @Given("I am on the shop home page")
+    public void onHomePage() {
+        homePage().load();
+    }
 
-        @Given("I am on the login page")
-        public void iAmOnTheLoginPage() {
-                // Hook already navigates to base URL. We just sanity-check.
-                assertTrue(driver().getCurrentUrl().contains("saucedemo"), "Not on SauceDemo site");
-        }
+    @Given("I am on the login page")
+    public void onLoginPage() {
+        loginPage().load();
+    }
 
-        @Given("I login via UI as {string} with password {string}")
-        public void iLoginViaUI(String username, String password) {
-                loginPage().login(username, password);
-        }
+    // The @preauth hooks did the login. This proves the browser really is logged in.
+    @Given("I am logged in")
+    public void loggedIn() {
+        loginPage().waitUntilLoggedIn();
+    }
 
-        @Given("I should be on the inventory page")
-        public void iShouldBeOnTheInventoryPage() {
-                assertTrue(inventoryPage().isLoaded(), "Inventory page did not load");
-        }
+    @When("I search for {string}")
+    public void searchFor(String term) {
+        homePage().search(term);
+    }
 
-        // -----------------------------
-        // Scenario steps
-        // -----------------------------
+    @Then("every product in the results contains {string}")
+    public void resultsContain(String term) {
+        List<String> names = homePage().resultNames();
+        assertTrue(!names.isEmpty(), "The search returned no products");
+        assertTrue(names.stream().allMatch(name -> name.contains(term)), "Unexpected results: " + names);
+    }
 
-        // IMPORTANT:
-        // We support ONLY "When ..." for this step to avoid duplicate-step conflicts.
-        @When("I add these items to the cart {string}")
-        public void iAddTheseItemsToTheCart(String items) {
-                // Supports BOTH:
-                // 1) literal "\n" sequences in the Examples table
-                // 2) actual newline characters in the runtime string
-                List<String> itemList = Arrays.stream(items.split("\\\\n|\\r?\\n"))
-                        .map(String::trim)
-                        .filter(s -> !s.isEmpty())
-                        .collect(Collectors.toList());
+    @When("I add {string} to the cart")
+    public void addToCart(String product) {
+        HomePage home = homePage().load();
+        home.search(product);
+        home.openProduct(product);
+        productPage().addToCart();
+    }
 
-                inventoryPage().addItems(itemList);
-        }
+    @Then("the cart badge shows {int}")
+    public void cartBadgeShows(int expected) {
+        assertEquals(productPage().cartCount(), expected, "Cart badge count");
+    }
 
-        @Then("the cart badge count should be {int}")
-        public void theCartBadgeCountShouldBe(int expected) {
-                assertEquals(inventoryPage().cartCount(), expected, "Cart badge count mismatch");
-        }
+    @Then("the cart lists {string}")
+    public void cartLists(String product) {
+        assertEquals(cartPage().load().firstProductName(), product, "Product in the cart");
+    }
 
-        @When("I open the cart")
-        public void iOpenTheCart() {
-                inventoryPage().openCart();
-        }
+    @When("I check out with cash on delivery")
+    public void checkOut() {
+        cartPage().load().proceed();
+        checkoutPage().continueSignedIn();
+        checkoutPage().enterBillingAddress();
+        checkoutPage().payCashOnDelivery();
+    }
 
-        @When("I remove item {string}")
-        public void iRemoveItem(String itemName) {
-                cartPage().removeItemByName(itemName);
-        }
+    @Then("I see an order confirmation with an invoice number")
+    public void seeConfirmation() {
+        String message = checkoutPage().confirmationText();
+        assertTrue(message.matches("(?s).*INV-\\d+.*"), "No invoice number in: " + message);
+    }
 
-        @When("I proceed to checkout")
-        public void iProceedToCheckout() {
-                cartPage().clickCheckout();
-        }
+    @When("I log in as the demo customer")
+    public void logInAsDemoCustomer() {
+        loginPage().login(TestConfig.getProperty("shop.customer.email"), TestConfig.getProperty("shop.customer.password"));
+    }
 
-        @When("I enter checkout info first {string} last {string} zip {string}")
-        public void iEnterCheckoutInfo(String first, String last, String zip) {
-                checkoutInfoPage().enterCheckoutInfo(first, last, zip);
-        }
+    @Then("I land on my account page")
+    public void onAccountPage() {
+        assertEquals(loginPage().accountPageTitle(), "My account", "Account page title");
+    }
 
-        @When("I continue to the overview page")
-        public void iContinueToTheOverviewPage() {
-                checkoutInfoPage().clickContinue();
-        }
+    @When("I open the admin dashboard")
+    public void openAdminDashboard() {
+        driver().get(TestConfig.uiBaseUrl() + "/admin/dashboard");
+    }
 
-        @Then("the item total should equal the sum of item prices")
-        public void itemTotalShouldEqualSumOfPrices() {
-                assertEquals(
-                        checkoutOverviewPage().displayedItemTotal(),
-                        checkoutOverviewPage().sumOfItemPrices(),
-                        "Displayed item total does not match sum of item prices"
-                );
-        }
-
-        @Then("the tax rate should be {int} percent")
-        public void taxRateShouldBe(int expectedPercent) {
-                assertEquals(
-                        checkoutOverviewPage().taxRatePercentRoundedToWhole().intValue(),
-                        expectedPercent,
-                        "Tax rate percent mismatch"
-                );
-        }
+    @Then("I am sent to the login page")
+    public void sentToLoginPage() {
+        assertTrue(loginPage().isShown(), "The login page was not shown");
+    }
 }

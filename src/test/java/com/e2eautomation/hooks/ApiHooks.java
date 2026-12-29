@@ -20,7 +20,7 @@ public class ApiHooks {
     }
 
     // BEFORE: scenarios tagged @preauth start already logged in
-    @Before("@preauth")
+    @Before(value = "@preauth", order = 1)
     public void logInFirst() {
         Response response = new ShopApiClient().login(TestConfig.getProperty("shop.customer.email"), TestConfig.getProperty("shop.customer.password"));
         assertEquals(response.getStatusCode(), 200, "Pre-authorization login failed. Is the shop running?");
@@ -28,7 +28,7 @@ public class ApiHooks {
     }
 
     // AFTER: forget the token so the next scenario starts clean
-    @After("@api")
+    @After("@api or @preauth")
     public void forgetLogin() {
         TOKEN.remove();
     }

@@ -3,44 +3,43 @@ package com.e2eautomation.ui.pages;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 
+// Login screen and the account page it leads to
 public class LoginPage extends BasePage {
 
-    private final By username = By.id("user-name");
-    private final By password = By.id("password");
-    private final By loginBtn = By.id("login-button");
-    private final By error = By.cssSelector("[data-test='error']");
+    private final By email = dataTest("email");
+    private final By password = dataTest("password");
+    private final By submit = dataTest("login-submit");
+    private final By accountMenu = dataTest("nav-menu");
+    private final By pageTitle = dataTest("page-title");
 
     public LoginPage(WebDriver driver) {
         super(driver);
     }
 
-    public LoginPage enterUsername(String user) {
-        waits.visible(username).clear();
-        waits.visible(username).sendKeys(user);
+    public LoginPage load() {
+        open("/auth/login");
+        waits.visible(submit);
         return this;
     }
 
-    public LoginPage enterPassword(String pass) {
-        waits.visible(password).clear();
-        waits.visible(password).sendKeys(pass);
-        return this;
+    public void login(String userEmail, String userPassword) {
+        type(email, userEmail);
+        type(password, userPassword);
+        click(submit);
     }
 
-    public void submit() {
-        waits.visible(loginBtn).click();
+    // The account menu only exists for a logged in user
+    public void waitUntilLoggedIn() {
+        waits.visible(accountMenu);
     }
 
-    public void login(String user, String pass) {
-        enterUsername(user);
-        enterPassword(pass);
-        submit();
+    public String accountPageTitle() {
+        waits.urlContains("/account");
+        return text(pageTitle);
     }
 
-    public boolean hasError() {
-        return !driver.findElements(error).isEmpty();
-    }
-
-    public String errorText() {
-        return hasError() ? driver.findElement(error).getText() : "";
+    public boolean isShown() {
+        waits.urlContains("/auth/login");
+        return waits.visible(submit).isDisplayed();
     }
 }
