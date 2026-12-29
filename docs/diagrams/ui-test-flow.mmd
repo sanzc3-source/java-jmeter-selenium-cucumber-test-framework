@@ -1,0 +1,13 @@
+flowchart TB
+    F[Feature files] --> S[Step definitions]
+    S --> P[Page objects]
+    P --> B[Chrome in a Selenium container]
+    B --> SHOP[Shop web page]
+    H[Hooks: log in, open browser, screenshot on failure] -.-> B
+    B -.payment check.-> M[WireMock fake payment service<br/>answers 402 or 503]
+    classDef code fill:#dbeafe,stroke:#2563eb,color:#111
+    classDef mock fill:#fef9c3,stroke:#ca8a04,color:#111
+    classDef app fill:#dcfce7,stroke:#16a34a,color:#111
+    class F,S,P,H code
+    class M mock
+    class B,SHOP app

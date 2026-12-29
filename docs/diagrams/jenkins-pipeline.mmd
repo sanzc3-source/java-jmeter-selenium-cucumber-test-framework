@@ -1,0 +1,15 @@
+flowchart TD
+    A[Checkout] --> B[Docker check]
+    B --> C[Start the shop with fresh data]
+    C --> D[Functional tests]
+    D --> E{Load test gate}
+    E -->|pass| G[Build green]
+    E -->|fail| R[Build red]
+    G --> Z[Archive reports and clean up]
+    R --> Z
+    classDef stage fill:#ede9fe,stroke:#7c3aed,color:#111
+    classDef ok fill:#dcfce7,stroke:#16a34a,color:#111
+    classDef bad fill:#fee2e2,stroke:#dc2626,color:#111
+    class A,B,C,D,E,Z stage
+    class G ok
+    class R bad

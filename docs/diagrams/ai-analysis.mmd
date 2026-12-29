@@ -1,0 +1,6 @@
+flowchart TB
+    A[JMeter results] --> B[Summary table and limits]
+    B --> C[AI report: verdicts, limits of the data, next test]
+    C --> D[Human check against the numbers]
+    classDef ai fill:#ede9fe,stroke:#7c3aed,color:#111
+    class B,C,D ai

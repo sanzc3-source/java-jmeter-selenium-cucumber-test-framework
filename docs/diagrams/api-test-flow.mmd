@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant F as Feature file
+    participant H as Before hook
+    participant S as Step definitions
+    participant C as ShopApiClient
+    participant A as Shop API
+    F->>H: scenario tagged preauth
+    H->>A: POST /users/login
+    A-->>H: access token
+    F->>S: When I request a path
+    S->>C: get(path, token)
+    C->>A: GET with Authorization header
+    A-->>S: status, headers, body
+    S->>S: assert

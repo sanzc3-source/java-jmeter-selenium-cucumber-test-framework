@@ -1,0 +1,23 @@
+flowchart TB
+    subgraph tests [Test tools]
+        J[JMeter]
+        C[Cucumber and TestNG]
+    end
+    subgraph shop [Toolshop in Docker]
+        W[nginx web server]
+        A[Laravel API]
+        D[(MariaDB)]
+        U[Angular web page]
+    end
+    C -->|RestAssured| W
+    C -->|Selenium and Chrome| U
+    J -->|HTTP load| W
+    U --> W
+    W --> A
+    A --> D
+    classDef load fill:#ffedd5,stroke:#ea580c,color:#111
+    classDef func fill:#dbeafe,stroke:#2563eb,color:#111
+    classDef app fill:#dcfce7,stroke:#16a34a,color:#111
+    class J load
+    class C func
+    class W,A,D,U app

@@ -1,0 +1,18 @@
+flowchart TB
+    subgraph user [Each virtual user repeats]
+        direction TB
+        B[GET /products] --> C[GET /products/id]
+        C --> E[Buyers, 30 percent:<br/>create cart and add item]
+        E --> G[Think time<br/>1 to 3 seconds]
+    end
+    user --> R[(results.jtl)]
+    R --> H[HTML dashboard]
+    R --> I{check.sh}
+    I -->|within limits| P[PASS]
+    I -->|over limits| X[FAIL]
+    classDef step fill:#ffedd5,stroke:#ea580c,color:#111
+    classDef ok fill:#dcfce7,stroke:#16a34a,color:#111
+    classDef bad fill:#fee2e2,stroke:#dc2626,color:#111
+    class B,C,E,G step
+    class P ok
+    class X bad

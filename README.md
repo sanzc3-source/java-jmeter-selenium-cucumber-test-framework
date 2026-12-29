@@ -24,56 +24,13 @@ One repository that covers **performance testing with JMeter** and **functional 
 
 The system under test is [Toolshop](https://github.com/testsmith-io/practice-software-testing), a practice online shop, started from public Docker images.
 
-```mermaid
-flowchart LR
-    subgraph tests [Test tools]
-        J[JMeter]
-        C[Cucumber and TestNG]
-    end
-    subgraph shop [Toolshop in Docker]
-        W[nginx web server]
-        A[Laravel API]
-        D[(MariaDB)]
-        U[Angular web page]
-    end
-    C -->|RestAssured| W
-    C -->|Selenium and Chrome| U
-    J -->|HTTP load| W
-    U --> W
-    W --> A
-    A --> D
-    classDef load fill:#ffedd5,stroke:#ea580c,color:#111
-    classDef func fill:#dbeafe,stroke:#2563eb,color:#111
-    classDef app fill:#dcfce7,stroke:#16a34a,color:#111
-    class J load
-    class C func
-    class W,A,D,U app
-```
+<p align="center"><img src="docs/diagrams/architecture.png" alt="Architecture: test tools and the shop" width="571"></p>
 
 ## Load testing
 
 ### How a load test flows
 
-```mermaid
-flowchart LR
-    subgraph user [Each virtual user repeats]
-        direction LR
-        B[GET /products] --> C[GET /products/id]
-        C --> E[Buyers, 30 percent:<br/>create cart and add item]
-        E --> G[Think time<br/>1 to 3 seconds]
-    end
-    user --> R[(results.jtl)]
-    R --> H[HTML dashboard]
-    R --> I{check.sh}
-    I -->|within limits| P[PASS]
-    I -->|over limits| X[FAIL]
-    classDef step fill:#ffedd5,stroke:#ea580c,color:#111
-    classDef ok fill:#dcfce7,stroke:#16a34a,color:#111
-    classDef bad fill:#fee2e2,stroke:#dc2626,color:#111
-    class B,C,E,G step
-    class P ok
-    class X bad
-```
+<p align="center"><img src="docs/diagrams/load-test-flow.png" alt="Load test flow" width="428"></p>
 
 ### Test plans
 
@@ -127,14 +84,7 @@ In the stress run, throughput levelled off around 175 requests per second from a
 
 ## AI analysis of the results
 
-```mermaid
-flowchart LR
-    A[JMeter results] --> B[Summary table and limits]
-    B --> C[AI report: verdicts, limits of the data, next test]
-    C --> D[Human check against the numbers]
-    classDef ai fill:#ede9fe,stroke:#7c3aed,color:#111
-    class B,C,D ai
-```
+<p align="center"><img src="docs/diagrams/ai-analysis.png" alt="AI analysis flow" width="276"></p>
 
 AI was used to turn the numbers into a plain English report with a suggested next test. It is a one-time manual step, not an automated integration, and it never decides pass or fail. The prompt, the report and how it was checked are in [docs/ai-verdict.md](docs/ai-verdict.md).
 
@@ -142,22 +92,7 @@ AI was used to turn the numbers into a plain English report with a suggested nex
 
 Gherkin scenarios call the API through a client class, so steps never build requests themselves. There is no create, update or delete testing here: the focus is headers and access rules.
 
-```mermaid
-sequenceDiagram
-    participant F as Feature file
-    participant H as Before hook
-    participant S as Step definitions
-    participant C as ShopApiClient
-    participant A as Shop API
-    F->>H: scenario tagged preauth
-    H->>A: POST /users/login
-    A-->>H: access token
-    F->>S: When I request a path
-    S->>C: get(path, token)
-    C->>A: GET with Authorization header
-    A-->>S: status, headers, body
-    S->>S: assert
-```
+<p align="center"><img src="docs/diagrams/api-test-flow.png" alt="API test flow" width="784"></p>
 
 | Scenario | Checks |
 |---|---|
@@ -181,21 +116,7 @@ sequenceDiagram
 
 Page Object Model with explicit waits only. Scenarios that need a logged in user get a token from the API and place it in the browser, so only the login test uses the login screen.
 
-```mermaid
-flowchart LR
-    F[Feature files] --> S[Step definitions]
-    S --> P[Page objects]
-    P --> B[Chrome in a Selenium container]
-    B --> SHOP[Shop web page]
-    H[Hooks: log in, open browser, screenshot on failure] -.-> B
-    B -.payment check.-> M[WireMock fake payment service<br/>answers 402 or 503]
-    classDef code fill:#dbeafe,stroke:#2563eb,color:#111
-    classDef mock fill:#fef9c3,stroke:#ca8a04,color:#111
-    classDef app fill:#dcfce7,stroke:#16a34a,color:#111
-    class F,S,P,H code
-    class M mock
-    class B,SHOP app
-```
+<p align="center"><img src="docs/diagrams/ui-test-flow.png" alt="UI test flow" width="498"></p>
 
 | Journey | Tag |
 |---|---|
@@ -233,35 +154,11 @@ GitHub Actions gives functional feedback on every push and pull request. Jenkins
 
 ### GitHub Actions
 
-```mermaid
-flowchart LR
-    A[Push or pull request] --> B[Start the shop]
-    B --> C[Run 12 Cucumber tests]
-    C --> D[Save the report]
-    D --> E[Badge turns green or red]
-    classDef gh fill:#dbeafe,stroke:#2563eb,color:#111
-    class A,B,C,D,E gh
-```
+<p align="center"><img src="docs/diagrams/github-actions.png" alt="GitHub Actions flow" width="254"></p>
 
 ### Jenkins
 
-```mermaid
-flowchart TD
-    A[Checkout] --> B[Docker check]
-    B --> C[Start the shop with fresh data]
-    C --> D[Functional tests]
-    D --> E{Load test gate}
-    E -->|pass| G[Build green]
-    E -->|fail| R[Build red]
-    G --> Z[Archive reports and clean up]
-    R --> Z
-    classDef stage fill:#ede9fe,stroke:#7c3aed,color:#111
-    classDef ok fill:#dcfce7,stroke:#16a34a,color:#111
-    classDef bad fill:#fee2e2,stroke:#dc2626,color:#111
-    class A,B,C,D,E,Z stage
-    class G ok
-    class R bad
-```
+<p align="center"><img src="docs/diagrams/jenkins-pipeline.png" alt="Jenkins pipeline flow" width="331"></p>
 
 To set it up, create a Pipeline job, choose **Pipeline script from SCM**, point it at this repository and keep the script path `Jenkinsfile`. It is started by hand with these parameters:
 

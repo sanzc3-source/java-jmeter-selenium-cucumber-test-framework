@@ -1,0 +1,7 @@
+flowchart TB
+    A[Push or pull request] --> B[Start the shop]
+    B --> C[Run 12 Cucumber tests]
+    C --> D[Save the report]
+    D --> E[Badge turns green or red]
+    classDef gh fill:#dbeafe,stroke:#2563eb,color:#111
+    class A,B,C,D,E gh
