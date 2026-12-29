@@ -14,5 +14,16 @@ services:
       TAGS: ${TAGS:-}
       BROWSER: ${BROWSER:-chromeheadless}
       SELENIUM_REMOTE_URL: http://selenium:4444/wd/hub
+      # Inside Docker the shop's web server is reached by its service name
+      API_BASE_URL: http://web
     volumes:
       - ./artifacts:/app/artifacts
+      # Use the current code without rebuilding the image
+      - ./src:/app/src:ro
+      - ./pom.xml:/app/pom.xml:ro
+
+# Join the shop's network, so start the shop first: bash shop/start.sh
+networks:
+  default:
+    name: toolshop_default
+    external: true
