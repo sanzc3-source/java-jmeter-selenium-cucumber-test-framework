@@ -23,6 +23,7 @@ public class CheckoutPage extends BasePage {
     private final By finish = dataTest("finish");
     private final By paymentSuccess = dataTest("payment-success-message");
     private final By confirmation = By.id("order-confirmation");
+    private final By paymentFailure = dataTest("payment-error-message");
 
     public CheckoutPage(WebDriver driver) {
         super(driver);
@@ -63,10 +64,23 @@ public class CheckoutPage extends BasePage {
 
     // The same button is clicked twice: first it checks the payment, then it places the order
     public void payCashOnDelivery() {
-        new Select(waits.visible(paymentMethod)).selectByValue("cash-on-delivery");
-        click(finish);
+        submitCashOnDelivery();
         waits.visible(paymentSuccess);
         click(finish);
+    }
+
+    // First click only: asks the payment service to check the payment
+    public void submitCashOnDelivery() {
+        new Select(waits.visible(paymentMethod)).selectByValue("cash-on-delivery");
+        click(finish);
+    }
+
+    public String paymentError() {
+        return text(paymentFailure);
+    }
+
+    public boolean hasConfirmation() {
+        return !driver.findElements(confirmation).isEmpty();
     }
 
     public String confirmationText() {
