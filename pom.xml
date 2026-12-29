@@ -7,7 +7,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.e2eautomation</groupId>
-    <artifactId>automation-framework-java-selenium</artifactId>
+    <artifactId>java-jmeter-selenium-cucumber-test-framework</artifactId>
     <version>1.0-SNAPSHOT</version>
 
     <properties>

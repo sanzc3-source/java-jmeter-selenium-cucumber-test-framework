@@ -121,7 +121,7 @@ public final class DriverManager {
 
         // Fresh profile each run
         String tmpProfile = System.getProperty("java.io.tmpdir")
-                + "/automation-framework-java-selenium-chrome-" + System.currentTimeMillis();
+                + "/java-jmeter-selenium-cucumber-test-framework-chrome-" + System.currentTimeMillis();
         options.addArguments("--user-data-dir=" + tmpProfile);
 
         // Reduce noise + stability

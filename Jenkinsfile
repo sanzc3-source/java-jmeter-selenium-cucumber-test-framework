@@ -18,7 +18,7 @@ pipeline {
 
     environment {
         // A fixed name, so every build reuses the same test image
-        COMPOSE_PROJECT_NAME = 'automation-framework-java-selenium'
+        COMPOSE_PROJECT_NAME = 'java-jmeter-selenium-cucumber-test-framework'
         // Where Docker is installed on a Mac
         PATH = "/usr/local/bin:/opt/homebrew/bin:${env.PATH}"
     }

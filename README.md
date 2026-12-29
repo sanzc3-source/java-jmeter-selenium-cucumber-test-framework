@@ -1,6 +1,6 @@
-# Test Automation Framework: Load, API and UI Testing
+# Java Test Framework: JMeter Load, API and UI Testing
 
-[![Tests](https://github.com/sanzc3-source/automation-framework-java-selenium/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/sanzc3-source/automation-framework-java-selenium/actions/workflows/tests.yml)
+[![Tests](https://github.com/sanzc3-source/java-jmeter-selenium-cucumber-test-framework/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/sanzc3-source/java-jmeter-selenium-cucumber-test-framework/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Java 17](https://img.shields.io/badge/Java-17-orange)
 ![JMeter 5.6.3](https://img.shields.io/badge/JMeter-5.6.3-red)
